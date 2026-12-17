@@ -63,9 +63,6 @@ def load_pose_detector(model_name: str):
     elif name_lower in ["mediapipe", "mp"]:
         from mediapipe_pose_detector import MediapipePoseDetector
         return MediapipePoseDetector(), "Mediapipe"
-    elif name_lower in ["yolo", "yolov8"]:
-        from yolo_pose_detector import YoloPoseDetector
-        return YoloPoseDetector(), "Yolo"
     elif name_lower in ["openpose"]:
         from openpose_detector import OpenPoseDetector
         return OpenPoseDetector(), "OpenPose"
@@ -644,7 +641,7 @@ def process_image(input_image_path: str, output_directory: str, model_name: str 
 
 
 def main():
-    default_input = os.path.join(current_dir, "../PaperImages", "sample.png")
+    default_input = os.path.join(current_dir, "../PaperImages", "ver-unrotated.png")
     default_output = os.path.join(current_dir, "../PaperImages", "output")
     default_model = get_default_model_from_main()
 

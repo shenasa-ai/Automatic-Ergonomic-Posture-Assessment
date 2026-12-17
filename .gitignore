@@ -1,6 +1,27 @@
-models/coco/pose_iter_440000.caffemodel
-models/mpi/pose_iter_160000.caffemodel
-venv/*
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE files
+.idea/
+*.iml
+*.iws
+
+# Large binary model weights & archives
+models/**/*.caffemodel
+*.zip
+
+# Generated evaluation outputs & temporary figures
+output/
+joints/
+/models/
+/labels/
+/input/
+/PaperImages/
+/output/
 ### JetBrains template
 # Covers JetBrains IDEs: IntelliJ, RubyMine, PhpStorm, AppCode, PyCharm, CLion, Android Studio, WebStorm and Rider
 # Reference: https://intellij-support.jetbrains.com/hc/en-us/articles/206544839

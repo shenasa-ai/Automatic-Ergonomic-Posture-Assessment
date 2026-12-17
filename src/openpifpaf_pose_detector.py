@@ -63,24 +63,17 @@ class OpenpifpafPoseDetector(PoseDetector):
     def preprocess_image(self, image):
         self.image, dim = self.resize(image)
         predictions, gt_anns, image_meta = self.predictor.pil_image(self.image)
+        self.model_output = [None] * 17
 
-        pred = []
-        for i in predictions:
-            pred.append(i.json_data())
-        for i in range(0, len(pred)):
-            new_keypoint2 = []
-            keypoints = [pred[i]['keypoints'][s:s + 3:] for s in range(0, len(pred[i]['keypoints']), 3)]
-            keypoints = np.array(keypoints)
-            self.calc_disply_joints(keypoints)
+        if predictions:
+            pred = predictions[0].json_data()
+            keypoints = np.array([pred['keypoints'][s:s + 3:] for s in range(0, len(pred['keypoints']), 3)])
             new_keypoints = list(map(lambda x: tuple([int(x[0]), int(x[1])]), keypoints))
             prob = list(map(lambda x: x[2], keypoints))
-            for i in range(len(prob)):
-                if prob[i] > 0.1:  # th
-                    new_keypoint2.append(new_keypoints[i])
-                else:
-                    new_keypoint2.append(None)
-
-            self.model_output = new_keypoint2
+            self.model_output = [
+                new_keypoints[i] if prob[i] > 0.1 else None
+                for i in range(len(prob))
+            ]
 
         return np.array(self.image)
 

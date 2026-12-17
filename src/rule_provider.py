@@ -61,7 +61,8 @@ class RuleProvider:
         return labels
 
     def get_posture_status(self, image, points, file_name, view_point, output_path, front_label_path, side_label_path,
-                           draw_joint_points=True):
+                           draw_joint_points=True, save_plots=True):
+        os.makedirs(output_path, exist_ok=True)
         name_parts = file_name.split(sep='.')[0].split(sep='_')
         self.result['image_number'].append(name_parts[1] if len(name_parts) > 1 else name_parts[0])
         self.description = ""
@@ -77,18 +78,18 @@ class RuleProvider:
             arm_score = 1
             phone_score = 1
             trunk_score = 1
-            self.labels = self.get_labels(front_label_path)
+            self.labels = self.get_labels(front_label_path) if front_label_path and os.path.exists(front_label_path) else {}
         else:
             self.figure_side, self.axs_side = plt.subplots(1, 3)  # , figsize=figsize)
             self.figure_side.tight_layout()
             chair_score = 1
             backrest_score = 1
             monitor_score = 1
-            self.labels = self.get_labels(side_label_path)
+            self.labels = self.get_labels(side_label_path) if side_label_path and os.path.exists(side_label_path) else {}
         # mouse_score = 1
         posture_status = False
         self.file_name = os.path.splitext(file_name)[0]
-        if draw_joint_points:
+        if draw_joint_points and save_plots:
             self.display_joint_points(file_name)
 
         print(f'ROSA score is checking for {file_name} ...\n')
@@ -105,14 +106,10 @@ class RuleProvider:
             # Monitor (0/6)
             monitor_score = self.get_monitor_score()
             self.result['monitor'].append(monitor_score)
-            self.figure_side.savefig(f'{self.output_path}/{self.file_name}.JPG')
-            # self.figure_side.close()
-            plt.close()
-
-
+            if save_plots:
+                self.figure_side.savefig(f'{self.output_path}/{self.file_name}.JPG')
+            plt.close(self.figure_side)
         else:
-            # import pudb; pu.db
-
             # Armrest (3/4)
             arm_score = self.get_arm_score()
             self.result['arm'].append(arm_score)
@@ -122,8 +119,9 @@ class RuleProvider:
             # Telephone (1/3)
             phone_score = self.get_phone_score()
             self.result['neck'].append(phone_score)
-            self.figure_front.savefig(f'{self.output_path}/{self.file_name}.JPG')
-            plt.close()
+            if save_plots:
+                self.figure_front.savefig(f'{self.output_path}/{self.file_name}.JPG')
+            plt.close(self.figure_front)
 
         if self.camera_view_point == 'side':
             print(f'chair score is: {chair_score}\n'
@@ -133,16 +131,13 @@ class RuleProvider:
             print(f'arm score is: {arm_score}\n'
                   f'phone score is: {phone_score}\n')
 
-        # Optional risk heatmap overlay (abstract/decoupled feature, does not
-        # affect scoring or existing outputs). Built on top of the pristine
-        # original image (no joint points/vectors/annotations on it), and
-        # saved to its own separate output location.
-        if self.camera_view_point == 'side':
-            heatmap_scores = {'chair': chair_score, 'back': backrest_score, 'monitor': monitor_score}
-        else:
-            heatmap_scores = {'arm': arm_score, 'neck': phone_score, 'trunk': trunk_score}
-        self.heatmap_generator.generate(self.original_image, self.points, self.pose_detector, heatmap_scores,
-                                        output_path=f'{self.output_path}/heatmaps', file_name=self.file_name)
+        if save_plots:
+            if self.camera_view_point == 'side':
+                heatmap_scores = {'chair': chair_score, 'back': backrest_score, 'monitor': monitor_score}
+            else:
+                heatmap_scores = {'arm': arm_score, 'neck': phone_score, 'trunk': trunk_score}
+            self.heatmap_generator.generate(self.original_image, self.points, self.pose_detector, heatmap_scores,
+                                            output_path=f'{self.output_path}/heatmaps', file_name=self.file_name)
 
         return posture_status
 
@@ -789,10 +784,12 @@ class RuleProvider:
             return None
 
     def display_joint_points(self, file_name):
+        joints_dir = os.path.join(self.output_path, 'joints')
+        os.makedirs(joints_dir, exist_ok=True)
         for point in self.points:
             if point:
                 cv2.circle(self.image, point, self.circle_radius, (0, 255, 0), thickness=-1, lineType=cv2.FILLED)
-        cv2.imwrite(f'../joints/{file_name}', self.image)
+        cv2.imwrite(os.path.join(joints_dir, file_name), self.image)
 
     def draw_lines_between_pairs(self, axis, points, color, is_point_pixel=False, linestyle='-'):
         x = []
@@ -821,10 +818,11 @@ class RuleProvider:
         angle_text = round(angle, 1) if angle is not None else None
         axis.text(int(x * self.resize_factor), int(y * self.resize_factor), f'{rule_name}: {angle_text}', color=color)
 
-        text_file = open(f'{output_directory}/log.txt', "a")
-        text_file.write(f'Description of {file_name}:\n{self.description}'
-                        f'f"*************************************************************************\n')
-        text_file.close()
+        with open(f'{output_directory}/log.txt', "a") as text_file:
+            text_file.write(
+                f'Description of {file_name}:\n{self.description}'
+                f'*************************************************************************\n'
+            )
 
     def put_score_label(self, axis, rule, score, label, x=1):
         pass

@@ -1,9 +1,12 @@
+import os
 import cv2
 from PIL import Image
 import sys
 import numpy as np
 import enum
 from pose_detector import PoseDetector
+
+MODELS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "models"))
 
 
 class OpenPoseDetector(PoseDetector):
@@ -32,20 +35,20 @@ class OpenPoseDetector(PoseDetector):
         self.mode = "COCO"
 
         if self.mode == "COCO":
-            self.protoFile = "../models/coco/pose_deploy_linevec.prototxt"
-            self.weightsFile = "../models/coco/pose_iter_440000.caffemodel"
+            self.protoFile = os.path.join(MODELS_DIR, "coco/pose_deploy_linevec.prototxt")
+            self.weightsFile = os.path.join(MODELS_DIR, "coco/pose_iter_440000.caffemodel")
             self.points_number = 18
             self.POSE_PAIRS = [[1, 0], [1, 2], [1, 5], [2, 3], [3, 4], [5, 6], [6, 7], [1, 8], [8, 9], [9, 10], [1, 11],
                                [11, 12], [12, 13], [0, 14], [0, 15], [14, 16], [15, 17]]
         elif self.mode == "MPI":
-            self.protoFile = "../models/mpi/pose_deploy_linevec_faster_4_stages.prototxt"
-            self.weightsFile = "../models/mpi/pose_iter_160000.caffemodel"
+            self.protoFile = os.path.join(MODELS_DIR, "mpi/pose_deploy_linevec_faster_4_stages.prototxt")
+            self.weightsFile = os.path.join(MODELS_DIR, "mpi/pose_iter_160000.caffemodel")
             self.points_number = 15
             self.POSE_PAIRS = [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [5, 6], [6, 7], [1, 14], [14, 8], [8, 9],
                                [9, 10], [14, 11], [11, 12], [12, 13]]
         elif self.mode == "BODY_25":
-            self.protoFile = "../models/body_25/pose_deploy.prototxt"
-            self.weightsFile = "../models/body_25/pose_iter_584000.caffemodel"
+            self.protoFile = os.path.join(MODELS_DIR, "body_25/pose_deploy.prototxt")
+            self.weightsFile = os.path.join(MODELS_DIR, "body_25/pose_iter_584000.caffemodel")
             self.points_number = 25
             self.POSE_PAIRS = [
                 [0, 1], [1, 2], [2, 3], [3, 4],  # Right Arm
