@@ -2,7 +2,7 @@ import argparse
 import os
 import cv2
 import pandas as pd
-from utils import draw_skeleton
+# from utils import draw_skeleton
 from pose_detector import PoseDetector
 from openpose_detector import OpenPoseDetector
 from mediapipe_pose_detector import MediapipePoseDetector
@@ -12,7 +12,8 @@ from rule_provider import RuleProvider
 deep_model = "Openpifpaf" #"Mediapipe" #"Openpifpaf"  #"openpose"
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--input_path', default='/home/ali/Desktop/Automatic-Ergonomic-Posture-Assessment/input/main_input/side', help='path to input directory')
+# parser.add_argument('--input_path', default='/home/ali/Desktop/Automatic-Ergonomic-Posture-Assessment/input/main_input/side', help='path to input directory')
+parser.add_argument('--input_path', default='/home/ali/Desktop/Automatic-Ergonomic-Posture-Assessment/suplimantory/side', help='path to input directory')
 parser.add_argument('--output_path', default=f'../PaperImages/', help='path to output directory')
 parser.add_argument('--frame_rate', default=10, help='video frame rate')
 parser.add_argument('--front_labels_path', default='front_labels.csv', help='front labels path')
@@ -23,6 +24,7 @@ args = parser.parse_args()
 
 
 def assess_posture(root_dir, camera_view_point, pose_detector, rosa_rule_provider):
+    rosa_rule_provider.reset_result()
     for file in sorted(os.listdir(root_dir)):
         file_name = os.fsdecode(file)
         #file_name = os.path.splitext(file_name)[0]
@@ -34,7 +36,9 @@ def assess_posture(root_dir, camera_view_point, pose_detector, rosa_rule_provide
         position_status = rosa_rule_provider.get_posture_status(resized_image, points, file_name, camera_view_point, args.output_path, args.front_labels_path, args.side_labels_path)
         # rosa_rule_provider.save_image(position_status, args.output_path, file_name)
         print('*******************************************************************************************')
-    pd.DataFrame({k: pd.Series(v) for k, v in rosa_rule_provider.result.items()}).to_csv(f'./../output/pred_{deep_model}_front.csv', index=False)
+    pd.DataFrame({k: pd.Series(v) for k, v in rosa_rule_provider.result.items()}).to_csv(
+        f'./../output/pred_{deep_model}_{camera_view_point}.csv', index=False
+    )
 
 
 def main():

@@ -13,23 +13,25 @@ import matplotlib.pyplot as plt
 
 
 class RuleProvider:
-    result = {
-        'image_number': [],
-        'back': [],
-        'back_angle': [],
-        'chair': [],
-        'chair_angle': [],
-        'monitor': [],
-        'monitor_angle': [],
-        'neck': [],
-        'neck_angle': [],
-        'arm': [],
-        'arm_angle_r': [],
-        'arm_angle_l': [],
-        'trunck': [],
-        'trunck_angle_r': [],
-        'trunck_angle_l': []
-    }
+    @staticmethod
+    def _empty_result():
+        return {
+            'image_number': [],
+            'back': [],
+            'back_angle': [],
+            'chair': [],
+            'chair_angle': [],
+            'monitor': [],
+            'monitor_angle': [],
+            'neck': [],
+            'neck_angle': [],
+            'arm': [],
+            'arm_angle_r': [],
+            'arm_angle_l': [],
+            'trunck': [],
+            'trunck_angle_r': [],
+            'trunck_angle_l': []
+        }
 
     def __init__(self, pose_detector):
         self.image = None
@@ -43,6 +45,11 @@ class RuleProvider:
         self.th = 0
         self.resize_factor = 1
         self.heatmap_generator = HeatmapGenerator()
+        self.result = self._empty_result()
+
+    def reset_result(self):
+        """Reset accumulated per-image predictions and angle measurements."""
+        self.result = self._empty_result()
 
     def get_labels(self, file_name):
         labels = dict()
@@ -55,7 +62,8 @@ class RuleProvider:
 
     def get_posture_status(self, image, points, file_name, view_point, output_path, front_label_path, side_label_path,
                            draw_joint_points=True):
-        self.result['image_number'].append(file_name.split(sep='.')[0].split(sep='_')[1])
+        name_parts = file_name.split(sep='.')[0].split(sep='_')
+        self.result['image_number'].append(name_parts[1] if len(name_parts) > 1 else name_parts[0])
         self.description = ""
         self.image = image
         self.original_image = image.copy()  # untouched frame, no joints/vectors drawn on it
@@ -174,7 +182,7 @@ class RuleProvider:
         #         self.draw_lines_between_pairs(axis, r_hip_knee_ankle_points, c)
         #         self.put_text_add_description(axis, self.output_path, self.file_name, 'Right leg angle', r_hip_knee_ankle_angle, c)
         l_chair_score = None
-        if l_hip_knee_ankle_angle:
+        if l_hip_knee_ankle_angle is not None:
             l_hip_knee_ankle_points = [self.pose_detector.LHip, self.pose_detector.LKnee, self.pose_detector.LAnkle]
             diff_x_lknee_lhip = self.points[self.pose_detector.LKnee][0] - self.points[self.pose_detector.LHip][0]
             if l_hip_knee_ankle_angle < (86 - 6):
@@ -193,26 +201,10 @@ class RuleProvider:
             self.draw_lines_between_pairs(axis, l_hip_knee_ankle_points, c)
             self.put_text_add_description(axis, self.output_path, self.file_name, 'Left leg angle',
                                           l_hip_knee_ankle_angle, c, 10, 60)
-            # import pudb; pu.db
-            # if r_hip_knee_ankle_angle and l_hip_knee_ankle_angle:
-            #     # Condition 1: Front Leg
-            #     if diff_x_lknee_lhip > 0:
-            #         chair_score = r_chair_score
-            #     else:
-            #         chair_score = l_chair_score
-            #     ## Condition 2: Worst Case
-            #     #chair_score = max(r_chair_score, l_chair_score)
-            # elif r_hip_knee_ankle_angle:
-            #     chair_score = r_chair_score
-            # else:
-            #     chair_score = l_chair_score
-            #
-            #
-            # self.put_score_label(axis, 'chair', chair_score, self.labels[self.file_name][0])
         else:
             print("Not Enough Info")
             self.put_text_add_description(axis, self.output_path, self.file_name, "Not Enough Info", None, 'red')
-            chair_score = None
+            l_chair_score = None
         # import pudb; pu.db
         # axis.imshow(self.resize(self.blured_image))
         self.result['chair_angle'].append(l_hip_knee_ankle_angle)
@@ -227,30 +219,35 @@ class RuleProvider:
         axis.imshow(self.resize(self.blured_image))
         final_angle = None
         # if True: #self.camera_view_point == "front": ###################################################
-        if hasattr(self.pose_detector, 'Neck'):
-            shoulders_neck_angle = self.get_shoulders_neck_angle()
-            shoulders_neck_points = [self.pose_detector.Neck, self.pose_detector.RShoulder,
-                                     self.pose_detector.LShoulder]
-            if shoulders_neck_angle:
+        neck_point = self._get_neck_point()
+        if neck_point is not None:
+            shoulders_neck_angle = self.get_angle_between_points(
+                self.points[self.pose_detector.RShoulder],
+                neck_point,
+                self.points[self.pose_detector.LShoulder]
+            )
+            if shoulders_neck_angle is not None:
                 if shoulders_neck_angle < 160:
                     arm_score = 2
                     c = 'red'
-                    # self.draw_lines_between_pairs(shoulders_neck_points, False)
                     self.description = self.description + f'Shoulders are SHRUGGED - shoulders_neck angle: {shoulders_neck_angle} \n'
                 else:
                     c = 'green'
-                    # self.draw_lines_between_pairs(shoulders_neck_points)
                     self.description = self.description + f'Shoulders are in NORMAL POSTURE - shoulders_neck angle: {shoulders_neck_angle} \n'
-                self.draw_lines_between_pairs(axis, shoulders_neck_points, c)
+                shoulders_neck_points = [
+                    self.points[self.pose_detector.RShoulder],
+                    neck_point,
+                    self.points[self.pose_detector.LShoulder]
+                ]
+                self.draw_lines_between_pairs(axis, shoulders_neck_points, c, is_point_pixel=True)
                 self.put_text_add_description(axis, self.output_path, self.file_name, 'Neck angle',
-                                              shoulders_neck_angle, c)  # , 10 , 60)
+                                              shoulders_neck_angle, c)
             else:
                 print("Not Enough Info")
                 self.put_text_add_description(axis, self.output_path, self.file_name, "NEI ", None, 'red')
         else:
             print("Not Enough Info")
             self.put_text_add_description(axis, self.output_path, self.file_name, "NEI shrogged ", None, 'red')
-            # import pudb; pu.db
         #########################################################################################
         r_elbow_shoulder_hip_angle = self.get_r_elbow_shoulder_hip_angle()
         l_elbow_shoulder_hip_angle = self.get_l_elbow_shoulder_hip_angle()
@@ -260,7 +257,7 @@ class RuleProvider:
 
         l_elbow_shoulder_hip_angle_points = [self.pose_detector.LElbow, self.pose_detector.LShoulder,
                                              self.pose_detector.LHip]
-        if r_elbow_shoulder_hip_angle or l_elbow_shoulder_hip_angle:
+        if r_elbow_shoulder_hip_angle is not None or l_elbow_shoulder_hip_angle is not None:
             if r_elbow_shoulder_hip_angle is not None:
                 if r_elbow_shoulder_hip_angle > 40:
                     arm_score += 1
@@ -292,8 +289,11 @@ class RuleProvider:
                 self.draw_lines_between_pairs(axis, l_elbow_shoulder_hip_angle_points, c)
                 self.put_text_add_description(axis, self.output_path, self.file_name, 'Left elbow angle',
                                               l_elbow_shoulder_hip_angle, c, 10, 90)
-            self.put_score_label(axis, 'arm', arm_score,
-                                 self.labels[self.file_name][0] + self.labels[self.file_name][1] - 1)
+            if self.file_name in self.labels:
+                arm_label = self.labels[self.file_name][0] + self.labels[self.file_name][1] - 1
+            else:
+                arm_label = 1
+            self.put_score_label(axis, 'arm', arm_score, arm_label)
         else:
             print("Not Enough Info")
             self.put_text_add_description(axis, self.output_path, self.file_name, "Not Enough Info", None, 'red', 10,
@@ -303,7 +303,7 @@ class RuleProvider:
         # plt.show()
         self.result['arm_angle_r'].append(r_elbow_shoulder_hip_angle)
         self.result['arm_angle_l'].append(l_elbow_shoulder_hip_angle)
-        if arm_score > 3:
+        if arm_score is not None and arm_score > 3:
             arm_score = 3
         return arm_score
 
@@ -342,7 +342,7 @@ class RuleProvider:
             mid_shoulder_hip_knee_points = [[list(MidShoulder)[0], list(MidShoulder)[1]],
                                             [list(MidHip)[0], list(MidHip)[1]],
                                             [list(MidHip)[0] - 50, list(MidHip)[1]]]
-            if mid_shoulder_hip_knee:
+            if mid_shoulder_hip_knee is not None:
                 if mid_shoulder_hip_knee < (79):
                     backrest_score = 2
                     c = 'red'
@@ -358,10 +358,15 @@ class RuleProvider:
                     self.description = self.description + f'Back rest is NORMAL - ' \
                                                           f'mid shoulder_hip_knee angle: {mid_shoulder_hip_knee}\n'
 
-            self.draw_lines_between_pairs(axis, mid_shoulder_hip_knee_points, c, True)
-            self.put_text_add_description(axis, self.output_path, self.file_name, 'back angle', mid_shoulder_hip_knee,
-                                          c, 10, 30)
-            self.put_score_label(axis, 'back rest', backrest_score, self.labels[self.file_name][0])
+                self.draw_lines_between_pairs(axis, mid_shoulder_hip_knee_points, c, True)
+                self.put_text_add_description(axis, self.output_path, self.file_name, 'back angle', mid_shoulder_hip_knee,
+                                              c, 10, 30)
+                back_label = self.labels[self.file_name][1] if self.file_name in self.labels else 1
+                self.put_score_label(axis, 'back rest', backrest_score, back_label)
+            else:
+                print("Not Enough Info")
+                self.put_text_add_description(axis, self.output_path, self.file_name, "Not Enough Info", None, 'red')
+                backrest_score = None
 
         else:
             print("Not Enough Info")
@@ -373,101 +378,64 @@ class RuleProvider:
         return backrest_score
 
     def get_monitor_score(self):
-        # import pudb; pu.db
         monitor_score = 1
         self.get_blure_image()
         axis = self.axs_side[2]
         self.axs_side[2].set_title('monitor_score')
         self.axs_side[2].axis('off')
-        # axis.imshow(self.blured_image)
         axis.imshow(self.resize(self.blured_image))
-        # if True: #self.camera_view_point == "side":
-        r_hip_shoulder_ear_angle = self.get_r_hip_shoulder_ear_angle()
-        r_hip_shoulder_ear_points = [self.pose_detector.RHip, self.pose_detector.RShoulder, self.pose_detector.REar]
-        l_hip_shoulder_ear_angle = self.get_l_hip_shoulder_ear_angle()
-        l_hip_shoulder_ear_points = [self.pose_detector.LHip, self.pose_detector.LShoulder, self.pose_detector.LEar]
+
         l_ear_shoulder_vertical_angle, virtual_point = self.get_l_ear_shoulder_vertical()
-        l_ear_shoulder_vertical_points = [self.pose_detector.LEar, self.pose_detector.LShoulder, -1]
-        l_ear_shoulder_horizental_angle = self.get_l_ear_shoulder_horizental()
+        l_ear_eye_pitch_angle = self.get_l_ear_eye_pitch_angle()
 
-        if virtual_point:
-            self.points[-1] = virtual_point
-
-        # if r_hip_shoulder_ear_angle or l_hip_shoulder_ear_angle:
-        if l_ear_shoulder_vertical_angle:
-            # if r_hip_shoulder_ear_angle:
-            #     if r_hip_shoulder_ear_angle < 140:
-            #         monitor_score += 1
-            #         c = 'red'
-            #         #self.draw_lines_between_pairs(r_hip_shoulder_ear_points, False)
-            #         self.description = self.description + f'Neck is BENT FORWARD from right side view - ' \
-            #                                               f'right hip_shoulder_ear angle: {r_hip_shoulder_ear_angle}\n'
-            #     elif r_hip_shoulder_ear_angle > 200:
-            #         monitor_score += 3
-            #         c = 'red'
-            #         #self.draw_lines_between_pairs(r_hip_shoulder_ear_points, False)
-            #         self.description = self.description + f'Neck is BENT BACKWARD from right side view - ' \
-            #                                               f'right hip_shoulder_ear angle: {r_hip_shoulder_ear_angle}\n'
-            #     else:
-            #         c = 'green'
-            #         #self.draw_lines_between_pairs(r_hip_shoulder_ear_points)
-            #         self.description = self.description + f'Neck is NORMAL from right side view - ' \
-            #                                               f'right hip_shoulder_ear angle: {r_hip_shoulder_ear_angle}\n'
-            #     self.draw_lines_between_pairs(axis, r_hip_shoulder_ear_points, c)
-            #     self.put_text_add_description(axis, self.output_path, self.file_name, 'neck angle', r_hip_shoulder_ear_angle, c)
-
-            if l_ear_shoulder_vertical_angle:
-                # if l_ear_shoulder_horizental_angle < 25:
-                #     monitor_score = 2
-                #     c = 'red'
-                #     # self.draw_lines_between_pairs(l_hip_shoulder_ear_points, False)
-                #     self.description = self.description + f'Neck is BENT FORWARD from left side view - ' \
-                #                                           f'left hip_shoulder_ear angle: {l_ear_shoulder_horizental_angle} \n'
-                if l_ear_shoulder_vertical_angle > 25:
-                    monitor_score = 2
-                    c = 'red'
-                    # self.draw_lines_between_pairs(l_hip_shoulder_ear_points, False)
-                    self.description = self.description + f'Neck is BENT BACKWARD from left side view - ' \
-                                                          f'left hip_shoulder_ear angle: {l_ear_shoulder_vertical_angle} \n'
-                else:
-                    c = 'green'
-                    # self.draw_lines_between_pairs(l_hip_shoulder_ear_points)
-                    self.description = self.description + f'Neck is NORMAL from left side view - ' \
-                                                          f'left hip_shoulder_ear angle: {l_ear_shoulder_vertical_angle} \n'
-                self.draw_lines_between_pairs(axis, [self.pose_detector.LEar, self.pose_detector.LShoulder], c)
-                self.draw_lines_between_pairs(axis, [self.pose_detector.LShoulder, -1], 'red', linestyle=':')
-                self.put_text_add_description(axis, self.output_path, self.file_name, 'neck angle',
-                                              l_ear_shoulder_vertical_angle, c)
-            # # import pudb; pu.db
-            self.put_score_label(axis, 'monitor', monitor_score, self.labels[self.file_name][2])
+        if l_ear_shoulder_vertical_angle is not None:
+            if l_ear_shoulder_vertical_angle > 25:
+                monitor_score = 2
+                c = 'red'
+                self.description = self.description + f'Neck is BENT FORWARD from left side view - ' \
+                                                      f'left ear_shoulder_vertical angle: {l_ear_shoulder_vertical_angle} \n'
+            elif l_ear_eye_pitch_angle is not None and l_ear_eye_pitch_angle > 20:
+                monitor_score = 3
+                c = 'red'
+                self.description = self.description + f'Neck is EXTENDED UPWARD from left side view - ' \
+                                                      f'left ear_eye pitch angle: {l_ear_eye_pitch_angle} \n'
+            else:
+                c = 'green'
+                self.description = self.description + f'Neck is NORMAL from left side view - ' \
+                                                      f'left ear_shoulder_vertical angle: {l_ear_shoulder_vertical_angle} \n'
+            self.draw_lines_between_pairs(axis, [self.pose_detector.LEar, self.pose_detector.LShoulder], c)
+            if virtual_point is not None:
+                self.draw_lines_between_pairs(
+                    axis,
+                    [self.points[self.pose_detector.LShoulder], virtual_point],
+                    'red',
+                    is_point_pixel=True,
+                    linestyle=':'
+                )
+            self.put_text_add_description(axis, self.output_path, self.file_name, 'neck angle',
+                                          l_ear_shoulder_vertical_angle, c)
+            monitor_label = self.labels[self.file_name][2] if self.file_name in self.labels else 1
+            self.put_score_label(axis, 'monitor', monitor_score, monitor_label)
         else:
             print("Not Enough Info")
             self.put_text_add_description(axis, self.output_path, self.file_name, "Not Enough Info", None, 'red')
             monitor_score = None
 
-        # import pudb; pu.db
-        # axis.imshow(self.resize(self.blured_image))
         self.result['monitor_angle'].append(l_ear_shoulder_vertical_angle)
         return monitor_score
 
     def get_phone_score(self):
-        # import pudb; pu.db
         phone_score = 1
         self.get_blure_image()
         axis = self.axs_front[1]
         self.axs_front[1].set_title('phone_score')
         self.axs_front[1].axis('off')
-        # axis.imshow(self.blured_image)
         axis.imshow(self.resize(self.blured_image))
         two_eyes_two_shoulders_angle = self.get_angle_between_shoulders_and_eyes()
         two_eyes_points = [self.pose_detector.REye, self.pose_detector.LEye]
         two_shoulders_points = [self.pose_detector.RShoulder, self.pose_detector.LShoulder]
-        two_eyes_vertical_axis_angle = self.get_r_eye_l_eye_vertical_axis_angle()
-        two_shoulders_vertical_axis_angle = self.get_r_shoulder_l_shoulder_vertical_axis_angle()
-        # if two_eyes_two_shoulders_angle:
-        #    if math.fabs(two_eyes_vertical_axis_angle - two_shoulders_vertical_axis_angle) > 30:
-        if two_eyes_two_shoulders_angle:
-            # if math.fabs(two_eyes_two_shoulders_angle) > 30:
+
+        if two_eyes_two_shoulders_angle is not None:
             if math.fabs(two_eyes_two_shoulders_angle) > 20:
                 phone_score += 1
                 c = 'red'
@@ -482,16 +450,14 @@ class RuleProvider:
             self.draw_lines_between_pairs(axis, two_shoulders_points, c)
             self.put_text_add_description(axis, self.output_path, self.file_name, 'neck angle',
                                           two_eyes_two_shoulders_angle, c, 10, 30)
-            # import pudb; pu.db
-            self.put_score_label(axis, 'phone', phone_score,
-                                 self.labels[self.file_name][1])
+            neck_label = self.labels[self.file_name][2] if self.file_name in self.labels else 1
+            self.put_score_label(axis, 'phone', phone_score, neck_label)
         else:
             print("Not Enough Info")
             self.put_text_add_description(axis, self.output_path, self.file_name, "Not Enough Info", None, 'red')
             phone_score = None
-            # import pudb; pu.db
-            # axis.imshow(self.blured_image)
-        self.result['phone_angle'].append(two_eyes_two_shoulders_angle)
+
+        self.result['neck_angle'].append(two_eyes_two_shoulders_angle)
         return phone_score
 
     #############################################################################################
@@ -523,13 +489,18 @@ class RuleProvider:
         else:
             l_shoulder_hip_vertical_angle = None
 
-        if r_shoulder_hip_vertical_angle or l_shoulder_hip_vertical_angle:
-            if r_shoulder_hip_vertical_angle and l_shoulder_hip_vertical_angle:
-                if max(r_shoulder_hip_vertical_angle, l_shoulder_hip_vertical_angle) > 15:
+        if r_shoulder_hip_vertical_angle is not None or l_shoulder_hip_vertical_angle is not None:
+            if r_shoulder_hip_vertical_angle is not None and l_shoulder_hip_vertical_angle is not None:
+                max_trunk_angle = max(r_shoulder_hip_vertical_angle, l_shoulder_hip_vertical_angle)
+                if max_trunk_angle > 15:
                     backrest_score = 2
                     c = 'red'
+                    self.description = self.description + f'Trunk is TILTED LATERALLY - ' \
+                                                          f'max shoulder_hip_vertical angle: {max_trunk_angle}\n'
                 else:
                     c = 'green'
+                    self.description = self.description + f'Trunk is NORMAL - ' \
+                                                          f'max shoulder_hip_vertical angle: {max_trunk_angle}\n'
                 self.draw_lines_between_pairs(axis, r_shoulder_hip_vertical_points[:2], c, True)
                 self.draw_lines_between_pairs(axis, r_shoulder_hip_vertical_points[1:], 'red', True, linestyle=':')
                 self.draw_lines_between_pairs(axis, l_shoulder_hip_vertical_points[:2], c, True)
@@ -539,28 +510,37 @@ class RuleProvider:
                 self.put_text_add_description(axis, self.output_path, self.file_name, 'back angle_l',
                                               l_shoulder_hip_vertical_angle, c, 9, 60)
 
-            elif r_shoulder_hip_vertical_angle:
+            elif r_shoulder_hip_vertical_angle is not None:
                 if r_shoulder_hip_vertical_angle > 15:
                     backrest_score = 2
                     c = 'red'
+                    self.description = self.description + f'Trunk is TILTED LATERALLY - ' \
+                                                          f'right shoulder_hip_vertical angle: {r_shoulder_hip_vertical_angle}\n'
                 else:
                     c = 'green'
+                    self.description = self.description + f'Trunk is NORMAL - ' \
+                                                          f'right shoulder_hip_vertical angle: {r_shoulder_hip_vertical_angle}\n'
                 self.draw_lines_between_pairs(axis, r_shoulder_hip_vertical_points[:2], c, True)
                 self.draw_lines_between_pairs(axis, r_shoulder_hip_vertical_points[1:], 'red', True, linestyle=':')
                 self.put_text_add_description(axis, self.output_path, self.file_name, 'back angle_r',
                                               r_shoulder_hip_vertical_angle, c, 9, 30)
-            elif l_shoulder_hip_vertical_angle:
+            elif l_shoulder_hip_vertical_angle is not None:
                 if l_shoulder_hip_vertical_angle > 15:
                     backrest_score = 2
                     c = 'red'
+                    self.description = self.description + f'Trunk is TILTED LATERALLY - ' \
+                                                          f'left shoulder_hip_vertical angle: {l_shoulder_hip_vertical_angle}\n'
                 else:
                     c = 'green'
+                    self.description = self.description + f'Trunk is NORMAL - ' \
+                                                          f'left shoulder_hip_vertical angle: {l_shoulder_hip_vertical_angle}\n'
                 self.draw_lines_between_pairs(axis, l_shoulder_hip_vertical_points[:2], c, True)
                 self.draw_lines_between_pairs(axis, l_shoulder_hip_vertical_points[1:], 'red', True, linestyle=':')
                 self.put_text_add_description(axis, self.output_path, self.file_name, 'back angle_l',
                                               l_shoulder_hip_vertical_angle, c, 9, 30)
 
-            self.put_score_label(axis, 'back rest', backrest_score, self.labels[self.file_name][3])
+            trunk_back_label = self.labels[self.file_name][3] if self.file_name in self.labels else 1
+            self.put_score_label(axis, 'back rest', backrest_score, trunk_back_label)
 
         else:
             print("Not Enough Info")
@@ -709,6 +689,24 @@ class RuleProvider:
                                               self.points[self.pose_detector.LEar])
         return angle
 
+    def _get_neck_point(self):
+        """Return detector Neck keypoint if available, else compute shoulder midpoint."""
+        if hasattr(self.pose_detector, 'Neck'):
+            return self.points[self.pose_detector.Neck]
+        l_sho = self.points[self.pose_detector.LShoulder]
+        r_sho = self.points[self.pose_detector.RShoulder]
+        if l_sho is not None and r_sho is not None:
+            return (int((l_sho[0] + r_sho[0]) / 2), int((l_sho[1] + r_sho[1]) / 2))
+        return None
+
+    def get_l_ear_eye_pitch_angle(self):
+        """Upward head pitch in degrees (positive when left eye is higher than left ear)."""
+        ear = self.points[self.pose_detector.LEar]
+        eye = self.points[self.pose_detector.LEye]
+        if ear is not None and eye is not None:
+            return round(math.degrees(math.atan2(ear[1] - eye[1], abs(eye[0] - ear[0]) + 1e-6)), 1)
+        return None
+
     def get_l_ear_shoulder_vertical(self):
         if self.points[self.pose_detector.LEar] and self.points[self.pose_detector.LShoulder]:
             virtual_point = (self.points[self.pose_detector.LShoulder][0], self.points[self.pose_detector.LEar][1])
@@ -716,11 +714,7 @@ class RuleProvider:
                                                   self.points[self.pose_detector.LShoulder],
                                                   virtual_point)
             return angle, virtual_point
-        else:
-            angle = self.get_angle_between_points(self.points[self.pose_detector.LHip],
-                                                  self.points[self.pose_detector.LShoulder],
-                                                  self.points[self.pose_detector.LEar])
-        return angle, None
+        return None, None
 
     def get_l_ear_shoulder_horizental(self):
         if self.points[self.pose_detector.LEar] and self.points[self.pose_detector.LShoulder]:
@@ -728,11 +722,8 @@ class RuleProvider:
             angle = self.get_angle_between_points(self.points[self.pose_detector.LEar],
                                                   self.points[self.pose_detector.LShoulder],
                                                   virtual_point)
-        else:
-            angle = self.get_angle_between_points(self.points[self.pose_detector.LHip],
-                                                  self.points[self.pose_detector.LShoulder],
-                                                  self.points[self.pose_detector.LEar])
-        return angle
+            return angle
+        return None
 
     def get_r_ear_eye_shoulder_angle(self):
         # l_ear_eye_shoulder_pairs = [[16, 14], [14, 2]]
