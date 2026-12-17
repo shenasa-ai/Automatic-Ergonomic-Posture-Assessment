@@ -86,8 +86,8 @@ def parse_args():
     parser.add_argument(
         "--models",
         nargs="+",
-        default=["Openpifpaf"],
-        help="Pose models to execute (Openpifpaf, Mediapipe, openpose, or 'all').",
+        default=["all"],
+        help="Pose models to execute (Openpifpaf, Mediapipe, openpose, or 'all' [default]).",
     )
     parser.add_argument(
         "--front_labels_path",

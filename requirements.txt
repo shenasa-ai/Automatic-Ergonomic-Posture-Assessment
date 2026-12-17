@@ -1,10 +1,11 @@
-numpy>=1.23
+numpy>=1.23,<2.0
 pandas>=1.5
 opencv-python>=4.7,<5.0
+opencv-contrib-python>=4.7,<5.0
 matplotlib>=3.6
 Pillow>=9.0
 openpifpaf>=0.13.11
-mediapipe>=0.10,<1.0
+mediapipe>=0.10,<0.10.30
 torch>=1.13
 scipy>=1.9
 seaborn>=0.12

@@ -44,7 +44,7 @@ pip install -r requirements.txt
 
 ## Running the Assessment & Generating Table I
 
-Run on **all side and front images** in `input/main_input/`, save per-image predictions (`output/pred_<model>_side.csv` and `output/pred_<model>_front.csv`), and generate **Table I** (`output/table1.csv`, `output/table1.md`) and **Table II** (`output/table2.csv`, `output/table2.md`):
+Run **all three models** (`MediaPipe`, `OpenPifPaf`, `OpenPose`) on **all side and front images** in `input/main_input/`, save per-image predictions (`output/pred_<model>_side.csv` and `output/pred_<model>_front.csv`), and generate **Table I** (`output/table1.csv`, `output/table1.md`) and **Table II** (`output/table2.csv`, `output/table2.md`):
 
 ```bash
 python src/main.py
@@ -55,9 +55,9 @@ Useful options:
   ```bash
   python src/main.py --no_plots
   ```
-- Run multiple pose models (skips any backend unavailable in the active environment):
+- Run specific pose model(s) only:
   ```bash
-  python src/main.py --models all --no_plots
+  python src/main.py --models Openpifpaf --no_plots
   ```
 - Regenerate Table I & Table II immediately from existing prediction CSVs in `output/`:
   ```bash
