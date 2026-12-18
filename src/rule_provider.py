@@ -431,7 +431,7 @@ class RuleProvider:
         two_shoulders_points = [self.pose_detector.RShoulder, self.pose_detector.LShoulder]
 
         if two_eyes_two_shoulders_angle is not None:
-            if math.fabs(two_eyes_two_shoulders_angle) > 20:
+            if math.fabs(two_eyes_two_shoulders_angle) > 16:
                 phone_score += 1
                 c = 'red'
                 self.description = self.description + f'Neck is TWISTED / BENT SIDEWAYS - ' \

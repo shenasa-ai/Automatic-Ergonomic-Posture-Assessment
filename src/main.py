@@ -7,7 +7,7 @@ import pandas as pd
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SRC_DIR, ".."))
 UTILS_DIR = os.path.join(REPO_ROOT, "utils")
-for p in (SRC_DIR, UTILS_DIR):
+for p in (SRC_DIR, REPO_ROOT, UTILS_DIR):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -15,7 +15,7 @@ from openpose_detector import OpenPoseDetector
 from mediapipe_pose_detector import MediapipePoseDetector
 from openpifpaf_pose_detector import OpenpifpafPoseDetector
 from rule_provider import RuleProvider
-from Evaluation import generate_table_1_and_2
+from utils.Evaluation import generate_table_1_and_2
 
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
